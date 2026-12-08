@@ -1,0 +1,22 @@
+# Arquivos originais pesados de treinamento (os 4 pesos usados estão em backend/models/)
+projetofinal/
+*.rar
+*.zip
+
+# Backend
+backend/.venv/
+backend/.cache/
+backend/outputs/
+backend/uploads/
+**/__pycache__/
+*.py[cod]
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Variáveis de ambiente e arquivos de sistema
+.env
+.env.local
+.DS_Store
+Thumbs.db
