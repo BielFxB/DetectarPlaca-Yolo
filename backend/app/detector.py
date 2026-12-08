@@ -555,7 +555,17 @@ class PlateDetectorService:
 
         return consolidadas
 
-    def process_image(self, image_path: Path, job_id: str) -> dict[str, Any]:
+    def process_image(
+        self,
+        image_path: Path,
+        job_id: str,
+        progress_cb=None,
+    ) -> dict[str, Any]:
+        def report(pct: int, stage: str):
+            if progress_cb:
+                progress_cb(pct, stage)
+
+        report(5, "Carregando modelos de IA...")
         self.ensure_loaded()
         inicio = time.perf_counter()
 
@@ -567,7 +577,9 @@ class PlateDetectorService:
         job_dir.mkdir(parents=True, exist_ok=True)
 
         with self._lock:
+            report(20, "Analisando imagem...")
             veiculos = self._detectar_veiculos(img, track=False)
+            report(45, "Detectando placas...")
             placas_det = self._detectar_placas_independente(
                 img,
                 veiculos,
@@ -579,7 +591,10 @@ class PlateDetectorService:
             img_anotada = img.copy()
 
             placas_out = []
+            total_placas = len(placas_det)
             for idx, det in enumerate(placas_det, start=1):
+                pct_ocr = 60 + int((idx / max(1, total_placas)) * 32)
+                report(pct_ocr, f"Lendo caracteres da placa ({idx}/{total_placas})...")
                 px1, py1, px2, py2 = map(int, det["bbox"])
                 bbox_int = [px1, py1, px2, py2]
 
@@ -625,6 +640,7 @@ class PlateDetectorService:
 
             annotated_name = "resultado_anotado.jpg"
             cv2.imwrite(str(job_dir / annotated_name), img_anotada)
+            report(100, "Análise concluída!")
 
         elapsed = round(time.perf_counter() - inicio, 2)
         return {
@@ -636,7 +652,17 @@ class PlateDetectorService:
             "plates": placas_out,
         }
 
-    def process_video(self, video_path: Path, job_id: str) -> dict[str, Any]:
+    def process_video(
+        self,
+        video_path: Path,
+        job_id: str,
+        progress_cb=None,
+    ) -> dict[str, Any]:
+        def report(pct: int, stage: str, frames_done: int | None = None, frames_total: int | None = None):
+            if progress_cb:
+                progress_cb(pct, stage, frames_done=frames_done, frames_total=frames_total)
+
+        report(3, "Carregando modelos de IA...")
         self.ensure_loaded()
         inicio = time.perf_counter()
 
@@ -656,6 +682,8 @@ class PlateDetectorService:
         placas_unicas: list[dict[str, Any]] = []
         frame_idx = 0
 
+        report(6, "Preparando análise do vídeo...", 0, total_frames or None)
+
         with self._lock:
             # Reinicia o estado do tracker entre vídeos diferentes
             if getattr(self._vehicle_model, "predictor", None) is not None:
@@ -667,6 +695,22 @@ class PlateDetectorService:
                     ok, frame = cap.read()
                     if not ok:
                         break
+
+                    if total_frames > 0 and (frame_idx == 0 or frame_idx % 2 == 0 or frame_idx == total_frames - 1):
+                        pct = 8 + int(((frame_idx + 1) / total_frames) * 76)
+                        report(
+                            min(84, pct),
+                            f"Analisando quadros do vídeo ({frame_idx + 1}/{total_frames})...",
+                            frame_idx + 1,
+                            total_frames,
+                        )
+                    elif total_frames <= 0 and frame_idx % 5 == 0:
+                        report(
+                            min(80, 10 + frame_idx // 2),
+                            f"Analisando quadro {frame_idx + 1}...",
+                            frame_idx + 1,
+                            None,
+                        )
 
                     frame_limpo = frame.copy()
                     timestamp_seg = frame_idx / fps
@@ -766,7 +810,17 @@ class PlateDetectorService:
 
             # Executa OCR apenas 1 vez por placa única (no melhor frame capturado)
             placas_out = []
+            total_unicas = len(placas_unicas)
+            if total_unicas == 0:
+                report(95, "Finalizando vídeo...", frame_idx, total_frames or frame_idx)
             for idx, item in enumerate(placas_unicas, start=1):
+                pct_ocr = 86 + int((idx / max(1, total_unicas)) * 12)
+                report(
+                    min(98, pct_ocr),
+                    f"Lendo caracteres da placa ({idx}/{total_unicas})...",
+                    frame_idx,
+                    total_frames or frame_idx,
+                )
                 crop_melhor = recortar_com_margem(
                     item["frame_melhor"], item["bbox_placa"], config.PLATE_CROP_MARGIN
                 )
@@ -816,6 +870,7 @@ class PlateDetectorService:
                 )
 
         elapsed = round(time.perf_counter() - inicio, 2)
+        report(100, "Análise concluída!", frame_idx, total_frames or frame_idx)
 
         return {
             "job_id": job_id,

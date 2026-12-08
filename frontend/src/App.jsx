@@ -60,9 +60,25 @@ export default function App() {
   const [isDragging, setIsDragging] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState({
+    percent: 0,
+    stage: "",
+    phase: "upload",
+  });
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
   const [viewMode, setViewMode] = useState("annotated"); // annotated | original
+
+  useEffect(() => {
+    if (!loading) return;
+    setElapsedSec(0);
+    const start = Date.now();
+    const interval = setInterval(() => {
+      setElapsedSec(Math.floor((Date.now() - start) / 1000));
+    }, 500);
+    return () => clearInterval(interval);
+  }, [loading]);
 
   useEffect(() => {
     let active = true;
@@ -125,9 +141,16 @@ export default function App() {
   async function handleAnalyze() {
     if (!selectedFile || loading) return;
     setLoading(true);
+    setProgress({
+      percent: 2,
+      stage: "Preparando envio do arquivo...",
+      phase: "upload",
+    });
     setError("");
     try {
-      const data = await detectMedia(selectedFile, mediaKind);
+      const data = await detectMedia(selectedFile, mediaKind, (info) => {
+        setProgress(info);
+      });
       setResult(data);
       setViewMode("annotated");
       setApiStatus("online");
@@ -260,13 +283,62 @@ export default function App() {
           </div>
 
           {loading && (
-            <div className="loading-note">
-              <span className="spinner" />
-              <span>
-                {mediaKind === "video"
-                  ? "Analisando quadros do vídeo, localizando placas e lendo caracteres..."
-                  : "Executando modelos de detecção de placas e leitura OCR..."}
-              </span>
+            <div className="progress-panel" role="status" aria-live="polite">
+              <div className="progress-top">
+                <div className="progress-stage">
+                  <span className="spinner" />
+                  <span>{progress.stage || "Processando com IA..."}</span>
+                </div>
+                <div className="progress-meta">
+                  <strong>{progress.percent}%</strong>
+                  <span className="progress-time">{elapsedSec}s</span>
+                </div>
+              </div>
+
+              <div
+                className="progress-track"
+                role="progressbar"
+                aria-valuenow={progress.percent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="progress-fill"
+                  style={{ width: `${Math.max(4, progress.percent)}%` }}
+                />
+              </div>
+
+              <div className="progress-steps">
+                <span
+                  className={`p-step ${
+                    progress.phase === "upload" ? "active" : "done"
+                  }`}
+                >
+                  1. Envio
+                </span>
+                <span
+                  className={`p-step ${
+                    progress.phase === "detect"
+                      ? "active"
+                      : progress.phase === "ocr" || progress.phase === "done"
+                        ? "done"
+                        : ""
+                  }`}
+                >
+                  2. Detecção IA
+                </span>
+                <span
+                  className={`p-step ${
+                    progress.phase === "ocr"
+                      ? "active"
+                      : progress.phase === "done"
+                        ? "done"
+                        : ""
+                  }`}
+                >
+                  3. Leitura OCR
+                </span>
+              </div>
             </div>
           )}
         </section>
