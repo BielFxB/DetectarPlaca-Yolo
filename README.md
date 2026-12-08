@@ -26,14 +26,7 @@ npm run dev
 
 Abra `http://127.0.0.1:5173`.
 
-## Hospedagem Gratuita (Hugging Face Spaces + Vercel)
+## Hospedagem
 
-1. **API no Hugging Face Spaces:**
-   - Crie um novo Space com **SDK: Docker** (template Blank) e hardware **CPU basic (Free - 16 GB RAM)**.
-   - Envie o conteúdo da pasta `backend/` (`Dockerfile`, `.dockerignore`, `requirements.txt`, `README.md`, `app/`, `models/`).
-   - Aguarde o build e copie a URL gerada: `https://SEU-USUARIO-SEU-SPACE.hf.space`.
-2. **Site na Vercel:**
-   - Importe o repositório na Vercel com **Root Directory = `frontend`**.
-   - Adicione a variável de ambiente `VITE_API_URL=https://SEU-USUARIO-SEU-SPACE.hf.space`.
-   - Clique em **Deploy**.
-3. *(Opcional)* No Hugging Face Space (**Settings → Variables**), defina `CORS_ORIGINS=https://seu-site.vercel.app`.
+- **API (Backend):** `https://apidpy.gamycoins.com.br`
+- **Site (Frontend na Vercel):** importe o repositório na Vercel com **Root Directory = `frontend`** (o frontend já aponta por padrão para `https://apidpy.gamycoins.com.br`, podendo ser sobrescrito via `VITE_API_URL`).
