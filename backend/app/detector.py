@@ -314,6 +314,7 @@ class PlateDetectorService:
             self._ocr_reader = easyocr.Reader(
                 ["pt", "en"],
                 gpu=False,
+                quantize=not _NO_AVX2,
                 model_storage_directory=str(config.EASYOCR_CACHE_DIR),
             )
             self._loaded = True
