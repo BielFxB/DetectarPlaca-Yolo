@@ -11,11 +11,40 @@ from typing import Any
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 
+
+def _cpu_lacks_avx2() -> bool:
+    """Detecta em Linux se a CPU não possui AVX2 (ex.: Intel Sandy/Ivy Bridge)."""
+    if os.getenv("DISABLE_MKLDNN", "").lower() in ("1", "true", "yes"):
+        return True
+    try:
+        cpuinfo = Path("/proc/cpuinfo")
+        if cpuinfo.exists():
+            flags_text = cpuinfo.read_text(encoding="utf-8", errors="ignore").lower()
+            if "flags" in flags_text and " avx2" not in flags_text:
+                return True
+    except Exception:
+        pass
+    return False
+
+
+_NO_AVX2 = _cpu_lacks_avx2()
+if _NO_AVX2:
+    os.environ.setdefault("ATEN_CPU_CAPABILITY", "default")
+    os.environ.setdefault("ONEDNN_MAX_CPU_ISA", "AVX")
+    os.environ.setdefault("DNNL_MAX_CPU_ISA", "AVX")
+
 from . import config
 from .video_utils import BrowserVideoWriter
 
 import cv2
 import numpy as np
+import torch
+
+if _NO_AVX2:
+    torch.backends.mkldnn.enabled = False
+    if hasattr(torch.backends, "nnpack") and hasattr(torch.backends.nnpack, "set_flags"):
+        torch.backends.nnpack.set_flags(False)
+
 from ultralytics import YOLO
 
 FORMATOS = {
